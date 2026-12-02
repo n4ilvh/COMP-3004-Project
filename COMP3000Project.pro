@@ -10,6 +10,7 @@ SOURCES += \
     main.cpp \
     mainwindow.cpp \
     loginwidget.cpp \
+    pickupordercontrol.cpp \
     placeorder.cpp \
     placeordercontrol.cpp \
     rolehomewidget.cpp \
@@ -38,6 +39,7 @@ HEADERS += \
     ingredient.h \
     mainwindow.h \
     loginwidget.h \
+    pickupordercontrol.h \
     placeorder.h \
     placeordercontrol.h \
     rolehomewidget.h \

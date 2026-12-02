@@ -52,6 +52,21 @@ public:
     OrderStatus status() const { return m_status; }
     void setStatus(OrderStatus s) { m_status = s; }
 
+    bool markPickedUp(const QDateTime &pickupTime);
+
+    const QDateTime &pickedUpAt() const {
+        return m_pickedUpAt;
+    }
+
+    QString pickedUpAtText() const {
+        return m_pickedUpAt.toString("yyyy-MM-dd:HH:mm");
+    }
+
+    void setPickedUpAt(const QDateTime &pickupTime) {
+        m_pickedUpAt = pickupTime;
+    }
+
+
 private:
     int m_orderNumber;
     QString m_customerUsername;
@@ -67,6 +82,7 @@ private:
     double m_creditUsed = 0.0;
     int m_pointsEarned = 0;
     OrderStatus m_status = OrderStatus::InProgress;
+    QDateTime m_pickedUpAt;
 };
 
 #endif // ORDER_H

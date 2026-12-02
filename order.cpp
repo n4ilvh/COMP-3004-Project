@@ -55,3 +55,19 @@ void Order::applyPayment(int loyaltyPointsUsed, double accountCreditUsed)
 
     m_pointsEarned = (m_pointsUsed == 0) ? static_cast<int>(m_amountCharged / 3.0 + 1e-9) : 0;
 }
+
+bool Order::markPickedUp(const QDateTime &pickupTime)
+{
+    if (m_status != OrderStatus::Completed) {
+        return false;
+    }
+
+    if (!pickupTime.isValid()) {
+        return false;
+    }
+
+    m_status = OrderStatus::PickedUp;
+    m_pickedUpAt = pickupTime;
+
+    return true;
+}
