@@ -1,10 +1,11 @@
-QT       += core gui widgets
+QT       += core gui widgets sql
 CONFIG   += c++17
 
 TARGET = COMP3000Project
 TEMPLATE = app
 
 SOURCES += \
+    database.cpp \
     ingredient.cpp \
     main.cpp \
     mainwindow.cpp \
@@ -12,6 +13,7 @@ SOURCES += \
     placeorder.cpp \
     placeordercontrol.cpp \
     rolehomewidget.cpp \
+    userdao.cpp \
     useridentificationcontrol.cpp \
     systemdata.cpp \
     defaultdata.cpp \
@@ -32,12 +34,14 @@ SOURCES += \
     vieworderdetails.cpp
 
 HEADERS += \
+    database.h \
     ingredient.h \
     mainwindow.h \
     loginwidget.h \
     placeorder.h \
     placeordercontrol.h \
     rolehomewidget.h \
+    userdao.h \
     useridentificationcontrol.h \
     systemdata.h \
     defaultdata.h \
@@ -61,3 +65,8 @@ HEADERS += \
 FORMS += \
     PlaceOrder.ui \
     ViewMenu.ui
+
+copydb.commands = test -f $$OUT_PWD/dragonEndPOS.sqlite3 || cp $$PWD/dragonEndPOS.sqlite3 $$OUT_PWD/
+
+QMAKE_EXTRA_TARGETS += copydb
+PRE_TARGETDEPS += copydb
