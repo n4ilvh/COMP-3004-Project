@@ -13,7 +13,7 @@ CREATE TABLE customer (
     email TEXT NOT NULL UNIQUE,
     home_address TEXT NOT NULL,
     loyalty_points INTEGER NOT NULL DEFAULT 0 CHECK (loyalty_points >= 0),
-    account_credit_cents INTEGER NOT NULL DEFAULT 0 CHECK (account_credit_cents >0)
+    account_credit_cents INTEGER NOT NULL DEFAULT 0 CHECK (account_credit_cents >= 0)
 );
 
 CREATE TABLE staff (
@@ -52,7 +52,7 @@ CREATE TABLE orders (
     placed_at TEXT NOT NULL,
     cancelled_at TEXT,
     picked_up_at TEXT,
-    subtotal_cents, INTEGER NOT NULL CHECK (subtotal_cents >=0),
+    subtotal_cents INTEGER NOT NULL CHECK (subtotal_cents >=0),
     tax_cents INTEGER NOT NULL CHECK (tax_cents >=0),
     final_total_cents INTEGER NOT NULL CHECK (final_total_cents >=0),
     amount_charged_cents INTEGER NOT NULL CHECK (amount_charged_cents >=0),
@@ -62,9 +62,9 @@ CREATE TABLE orders (
 
     CONSTRAINT orders_placed_at_format
         CHECK (placed_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]:[0-9][0-9]:[0-9][0-9]'),
-    CONSTRAINT orders_placed_at_format
+    CONSTRAINT cancelled_at_format
         CHECK (cancelled_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]:[0-9][0-9]:[0-9][0-9]'),
-    CONSTRAINT orders_placed_at_format
+    CONSTRAINT cancelled_at_format
         CHECK (picked_up_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]:[0-9][0-9]:[0-9][0-9]')
 
 );
