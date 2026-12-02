@@ -10,13 +10,12 @@ bool PickupOrderControl::markOrderPickedUp(Order &order)
 {
     m_lastError.clear();
 
-    // Only completed orders can be picked up.
+    // Only completed orders can be picked up
     if (order.status() != OrderStatus::Completed) {
         m_lastError = "Only completed orders can be picked up.";
         return false;
     }
 
-    // Retrieve the existing database connection.
     QSqlDatabase db = Database::connection();
 
     if (!db.isOpen()) {
@@ -24,7 +23,7 @@ bool PickupOrderControl::markOrderPickedUp(Order &order)
         return false;
     }
 
-    // Record the pickup date and time.
+    // Record the pickup date and time
     QDateTime pickupTime = QDateTime::currentDateTime();
 
     if (!pickupTime.isValid()) {
@@ -35,7 +34,7 @@ bool PickupOrderControl::markOrderPickedUp(Order &order)
     QString timestamp =
         pickupTime.toString("yyyy-MM-dd:HH:mm");
 
-    // Prepare the database update.
+    // Prepare the database update
     QSqlQuery query(db);
 
     if (!query.prepare(
@@ -61,19 +60,19 @@ bool PickupOrderControl::markOrderPickedUp(Order &order)
     query.bindValue(":currentStatus",
                     QVariant(toString(OrderStatus::Completed)));
 
-    // Save the changes to SQLite.
+    // Save the changes to SQLite
     if (!query.exec()) {
         m_lastError = query.lastError().text();
         return false;
     }
 
-    // Ensure exactly one order was updated.
+    // Ensure exactly one order was updated
     if (query.numRowsAffected() != 1) {
         m_lastError =
             "Order not found or no longer ready for pickup.";
         return false;
     }
 
-    // Synchronize the in-memory order with the database.
+    // Synchronize the in-memory order with the database
     return order.markPickedUp(pickupTime);
 }
