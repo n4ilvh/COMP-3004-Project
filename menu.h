@@ -16,6 +16,7 @@ public:
     QStringList categories() const;                       // in display order
     QList<const MenuItem *> itemsInCategory(const QString &category) const;
     const MenuItem *find(const QString &name) const;
+    bool setPrice(const QString &name, double price);
 
 private:
     QList<MenuItem> m_items;

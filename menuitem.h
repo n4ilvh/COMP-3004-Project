@@ -15,6 +15,7 @@ public:
     MenuItem(const QString &name, const QString &category, double price);
 
     void addIngredient(Ingredient ingredient, double quantity);
+    void setPrice(double price) {m_price = price;}
 
     const QString &name() const { return m_name; }
     const QString &category() const { return m_category; }

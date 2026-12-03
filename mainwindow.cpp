@@ -15,6 +15,7 @@
 #include "completeorder.h"
 #include "vieworderdetails.h"
 #include "managemenu.h"
+#include "managercontrol.h"
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent), m_idControl(m_data)
@@ -79,9 +80,10 @@ void MainWindow::onLoginRequested(const QString &nameOrUsername)
     // --------------------------------------------------------------------------
     else if (auto *manager = dynamic_cast<Manager *>(user)){
         Q_UNUSED(manager)
-
+        m_manager = std::make_unique<ManagerControl>(m_data);
         //Manager view Menu
-        addFeaturePage("Manage Menu", new ManageMenu(this));
+        addFeaturePage("View Menu Items", new ManageMenu(*m_manager, ManageMenu::Mode::ViewOnly));
+        addFeaturePage("Change Menu Item Price", new ManageMenu(*m_manager, ManageMenu::Mode::Editable));
     }
 
     m_stack->addWidget(m_roleView);

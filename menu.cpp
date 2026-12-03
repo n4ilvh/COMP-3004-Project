@@ -30,3 +30,13 @@ const MenuItem *Menu::find(const QString &name) const
             return &item;
     return nullptr;
 }
+
+bool Menu::setPrice(const QString &name, double price)
+{
+    for (MenuItem &item : m_items)
+        if(item.name() == name){
+            item.setPrice(price);
+            return true;
+        }
+    return false;
+}

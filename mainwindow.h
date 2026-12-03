@@ -14,6 +14,7 @@ class FeaturePage;
 class PlaceOrderControl;
 class PlaceOrder;
 class Customer;
+class ManagerControl;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -39,6 +40,7 @@ private:
     RoleHomeWidget *m_roleView = nullptr;
     User *m_currentUser = nullptr;
     std::unique_ptr<PlaceOrderControl> m_ordering;
+    std::unique_ptr<ManagerControl> m_manager;
     PlaceOrder *m_checkout = nullptr;
     QList<FeaturePage *> m_featurePages;     // deleted on Exit
 };

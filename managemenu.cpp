@@ -1,6 +1,9 @@
 #include "managemenu.h"
 #include "database.h"
+#include "managercontrol.h"
 
+#include <QInputDialog>
+#include <QPushButton>
 #include <QFont>
 #include <QHash>
 #include <QHeaderView>
@@ -12,7 +15,8 @@
 #include <QVariant>
 #include <QVBoxLayout>
 
-ManageMenu::ManageMenu(QWidget *parent) : FeaturePage ("Manage Menu", parent)
+ManageMenu::ManageMenu(ManagerControl &control, Mode mode, QWidget *parent)
+    : FeaturePage ("Manage Menu", parent), m_tree(nullptr), m_changePrice(nullptr), m_control(control), m_mode(mode)
 {
     //set up the menu table
     m_tree = new QTreeWidget(this);
@@ -21,6 +25,14 @@ ManageMenu::ManageMenu(QWidget *parent) : FeaturePage ("Manage Menu", parent)
     m_tree->header()->setSectionResizeMode(0, QHeaderView::Stretch);
     m_tree->header()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
     contentLayout()->addWidget(m_tree);
+
+    m_changePrice = new QPushButton("Change Price...", this);
+    m_changePrice->setEnabled(false);
+    m_changePrice->setVisible(m_mode == Mode::Editable);
+    contentLayout()->addWidget(m_changePrice);
+
+    connect(m_tree, &QTreeWidget::currentItemChanged, this, &ManageMenu::onSelectionChanged);
+    connect(m_changePrice, &QPushButton::clicked, this, &ManageMenu::onChangePrice);
 }
 
 void ManageMenu::refresh()
@@ -47,6 +59,7 @@ void ManageMenu::refresh()
         const int itemId = query.value(0).toInt();
         const QString category = query.value(2).toString();
 
+        //Displaying the categories of the items
         QTreeWidgetItem *&categoryRow = categories[category];
         if (!categoryRow){
             categoryRow = new QTreeWidgetItem(m_tree, QStringList{category});
@@ -57,6 +70,7 @@ void ManageMenu::refresh()
             categoryRow->setExpanded(true);
         }
 
+        //Displaying the items
         QTreeWidgetItem *&itemRow = items[itemId];
         if (!itemRow) {
             itemRow = new QTreeWidgetItem(categoryRow);
@@ -65,6 +79,7 @@ void ManageMenu::refresh()
             itemRow->setData(0, Qt::UserRole, itemId);
         }
 
+        //Displaying the ingredients
         if (!query.value(4).isNull()){
             auto *ingredientRow = new QTreeWidgetItem(itemRow);
             ingredientRow -> setText(0, query.value(4).toString());
@@ -73,4 +88,33 @@ void ManageMenu::refresh()
                                    .arg(query.value(5).toString()));
         }
     }
+}
+
+void ManageMenu::onSelectionChanged()
+{
+    QTreeWidgetItem *row = m_tree->currentItem();
+    m_changePrice->setEnabled(row && row->data(0, Qt::UserRole).isValid());
+}
+
+void ManageMenu::onChangePrice()
+{
+    QTreeWidgetItem *row = m_tree->currentItem();
+    if(!row || !row->data(0, Qt::UserRole).isValid())
+        return;
+
+    bool ok = false;
+    const double price = QInputDialog::getDouble(this, "Change Price",
+                                                 row->text(0) + " - new price ( $):",
+                                                 0.0, 0.0, 1000.0, 2, &ok);
+
+    if (!ok)
+        return;
+
+    QString error;
+    if (!m_control.changePrice(row->data(0, Qt::UserRole).toInt(), row->text(0), price, &error)){
+        QMessageBox::warning(this, "Change Price", error);
+        return;
+    }
+
+    refresh();
 }
