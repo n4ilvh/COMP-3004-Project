@@ -61,7 +61,7 @@ void ManageMenu::refresh()
         if (!itemRow) {
             itemRow = new QTreeWidgetItem(categoryRow);
             itemRow->setText(0, query.value(1).toString());
-            itemRow->setText(1, QString("$1").arg(query.value(3).toInt() / 100.0, 0, 'f', 2));
+            itemRow->setText(1, QString("$%1").arg(query.value(3).toInt() / 100.0, 0, 'f', 2));
             itemRow->setData(0, Qt::UserRole, itemId);
         }
 
