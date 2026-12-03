@@ -14,6 +14,7 @@
 #include "placeorder.h"
 #include "completeorder.h"
 #include "vieworderdetails.h"
+#include "managemenu.h"
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent), m_idControl(m_data)
@@ -76,6 +77,12 @@ void MainWindow::onLoginRequested(const QString &nameOrUsername)
         connect(queueView, &ViewQueue::completeOrderRequested, this, &MainWindow::completeQueuedOrder);
     }
     // --------------------------------------------------------------------------
+    else if (auto *manager = dynamic_cast<Manager *>(user)){
+        Q_UNUSED(manager)
+
+        //Manager view Menu
+        addFeaturePage("Manage Menu", new ManageMenu(this));
+    }
 
     m_stack->addWidget(m_roleView);
     m_stack->setCurrentWidget(m_roleView);
