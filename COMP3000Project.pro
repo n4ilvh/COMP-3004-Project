@@ -10,6 +10,8 @@ SOURCES += \
     main.cpp \
     mainwindow.cpp \
     loginwidget.cpp \
+    managemenu.cpp \
+    managercontrol.cpp \
     pickupordercontrol.cpp \
     placeorder.cpp \
     placeordercontrol.cpp \
@@ -41,6 +43,8 @@ HEADERS += \
     ingredient.h \
     mainwindow.h \
     loginwidget.h \
+    managemenu.h \
+    managercontrol.h \
     pickupordercontrol.h \
     placeorder.h \
     placeordercontrol.h \
