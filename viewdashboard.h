@@ -1,11 +1,14 @@
 #ifndef VIEWDASHBOARD_H
 #define VIEWDASHBOARD_H
 
+#include "cancelordercontrol.h"
 #include "dashboardcontrol.h"
 #include "featurepage.h"
 
 class Customer;
+class SystemData;
 class QLabel;
+class QPushButton;
 class QStackedWidget;
 class QTableWidget;
 
@@ -13,13 +16,14 @@ class QTableWidget;
 class ViewDashboard : public FeaturePage {
     Q_OBJECT
 public:
-    explicit ViewDashboard(Customer &customer, QWidget *parent = nullptr);
+    ViewDashboard(SystemData &data, Customer &customer, QWidget *parent = nullptr);
 
 public slots:
     void refresh() override;
 
 private slots:
     void editContactInfo();
+    void cancelOrder();
 
 private:
     QWidget *buildAccountBox();
@@ -30,6 +34,7 @@ private:
     void showHistory();
 
     DashboardControl m_control;
+    CancelOrderControl m_cancelControl;
 
     QLabel *m_nameLabel = nullptr;
     QLabel *m_loyaltyNumberLabel = nullptr;
@@ -48,6 +53,7 @@ private:
     QLabel *m_orderPointsUsedLabel = nullptr;
     QLabel *m_orderPointsEarnedLabel = nullptr;
     QLabel *m_orderCreditUsedLabel = nullptr;
+    QPushButton *m_cancelButton = nullptr;
 
     QTableWidget *m_historyTable = nullptr;
     QLabel *m_historyEmptyLabel = nullptr;

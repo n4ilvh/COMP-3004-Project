@@ -22,6 +22,14 @@ void Customer::setCurrentOrder(const Order &order)
     m_currentOrder = std::make_unique<Order>(order);
 }
 
+void Customer::closeCurrentOrder()
+{
+    if (!m_currentOrder)
+        return;
+    m_history.add(*m_currentOrder);
+    m_currentOrder.reset();
+}
+
 void Customer::recordHistoricalOrder(const Order &order)
 {
     if (order.status() == OrderStatus::PickedUp) {

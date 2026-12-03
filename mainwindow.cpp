@@ -60,8 +60,8 @@ void MainWindow::onLoginRequested(const QString &nameOrUsername)
         connect(orderMenu, &viewMenu::checkoutRequested, this, [this] {m_stack->setCurrentWidget(m_checkout); });
         connect(m_checkout, &FeaturePage::backRequested, this, [this, orderMenu] {m_stack->setCurrentWidget(orderMenu); });
 
-        // Feature 4: View Customer Online Dashboard
-        addFeaturePage("View Dashboard", new ViewDashboard(*customer));
+        // Feature 4: View Customer Online Dashboard (feature 8, Cancel Order, is on the dashboard)
+        addFeaturePage("View Dashboard", new ViewDashboard(m_data, *customer));
 
     // e.g. m_roleView->featureLayout()->addWidget(new CustomerPanel(customer, &m_data));
     } else if (auto *kitchen = dynamic_cast<Kitchen *>(user)) {

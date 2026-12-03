@@ -31,6 +31,7 @@ public:
     bool hasCurrentOrder() const { return m_currentOrder != nullptr; }
     Order *currentOrder() { return m_currentOrder.get(); }
     void setCurrentOrder(const Order &order);
+    void closeCurrentOrder();      // moves a Picked Up / Cancelled current order into the history
 
     // Used when loading default data: stores a Picked Up / Cancelled order in the
     // history AND applies its effect to the balances so they stay consistent.

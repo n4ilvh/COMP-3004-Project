@@ -63,8 +63,8 @@ QString creditText(const OrderSummary &order)
 
 } // namespace
 
-ViewDashboard::ViewDashboard(Customer &customer, QWidget *parent)
-    : FeaturePage("My Dashboard", parent), m_control(customer)
+ViewDashboard::ViewDashboard(SystemData &data, Customer &customer, QWidget *parent)
+    : FeaturePage("My Dashboard", parent), m_control(customer), m_cancelControl(data, customer)
 {
     auto *topRow = new QHBoxLayout;
     topRow->addWidget(buildAccountBox(), 1);
@@ -109,7 +109,7 @@ QWidget *ViewDashboard::buildCurrentOrderBox()
     auto *box = new QGroupBox("Current Order", this);
 
     auto *noOrderLabel = new QLabel("You have no current order.\n"
-                                    "An order you place will appear here until it is picked up.",
+                                    "An order you place will appear here until it is picked up or cancelled.",
                                     box);
     noOrderLabel->setWordWrap(true);
     noOrderLabel->setAlignment(Qt::AlignCenter);
@@ -126,7 +126,7 @@ QWidget *ViewDashboard::buildCurrentOrderBox()
     m_orderPointsEarnedLabel = makeValueLabel(details);
     m_orderCreditUsedLabel = makeValueLabel(details);
 
-    auto *form = new QFormLayout(details);
+    auto *form = new QFormLayout;
     form->setContentsMargins(0, 0, 0, 0);
     form->addRow("Order number:", m_orderNumberLabel);
     form->addRow("Order status:", m_orderStatusLabel);
@@ -137,6 +137,16 @@ QWidget *ViewDashboard::buildCurrentOrderBox()
     form->addRow("Loyalty points used:", m_orderPointsUsedLabel);
     form->addRow("Loyalty points earned:", m_orderPointsEarnedLabel);
     form->addRow("Account credit used:", m_orderCreditUsedLabel);
+
+    m_cancelButton = new QPushButton("Cancel Order...", details);
+    m_cancelButton->setToolTip("Cancel this order and get the amount charged back as account credit");
+    connect(m_cancelButton, &QPushButton::clicked, this, &ViewDashboard::cancelOrder);
+
+    auto *detailsLayout = new QVBoxLayout(details);
+    detailsLayout->setContentsMargins(0, 0, 0, 0);
+    detailsLayout->addLayout(form);
+    detailsLayout->addStretch();
+    detailsLayout->addWidget(m_cancelButton, 0, Qt::AlignLeft);
 
     m_currentOrderStack = new QStackedWidget(box);
     m_currentOrderStack->addWidget(noOrderLabel);
@@ -220,6 +230,7 @@ void ViewDashboard::showCurrentOrder()
     m_orderPointsEarnedLabel->setText(earned);
 
     m_orderCreditUsedLabel->setText(money(order.creditUsed));
+    m_cancelButton->setVisible(m_cancelControl.canCancel());
     m_currentOrderStack->setCurrentIndex(1);
 }
 
@@ -279,4 +290,50 @@ void ViewDashboard::editContactInfo()
         QMessageBox::information(this, "Contact Information Updated",
                                  "Your email address and home address have been saved.");
     }
+}
+
+void ViewDashboard::cancelOrder()
+{
+    QString reason;
+    if (!m_cancelControl.canCancel(&reason)) {
+        QMessageBox::information(this, "Cancel Order", reason);
+        refresh();
+        return;
+    }
+
+    const CancelSummary s = m_cancelControl.summary();
+    QStringList effects;
+    if (s.creditRefunded > 0.0)
+        effects << money(s.creditRefunded) + " charged will be returned as account credit";
+    if (s.creditRestored > 0.0)
+        effects << money(s.creditRestored) + " of account credit used will be restored";
+    if (s.pointsReturned > 0)
+        effects << QString("%1 loyalty points used will be returned").arg(s.pointsReturned);
+    if (s.pointsRemoved > 0)
+        effects << QString("%1 loyalty points earned will be removed").arg(s.pointsRemoved);
+
+    QMessageBox box(QMessageBox::Question, "Cancel Order",
+                    QString("Are you sure you want to cancel order #%1 (%2)?\n\n- %3\n\nThis cannot be undone.")
+                        .arg(s.orderNumber)
+                        .arg(s.status, effects.join("\n- ")),
+                    QMessageBox::NoButton, this);
+    QPushButton *confirm = box.addButton("Cancel Order", QMessageBox::DestructiveRole);
+    QPushButton *keep = box.addButton("Keep Order", QMessageBox::RejectRole);
+    box.setDefaultButton(keep);
+    box.exec();
+    if (box.clickedButton() != confirm)
+        return;
+
+    QString error;
+    if (!m_cancelControl.cancel(&error)) {
+        QMessageBox::warning(this, "Cancel Order", error);
+        refresh();
+        return;
+    }
+
+    QMessageBox::information(this, "Order Cancelled",
+                             QString("Order #%1 has been cancelled. %2 has been added to your account credit.")
+                                 .arg(s.orderNumber)
+                                 .arg(money(s.creditRefunded + s.creditRestored)));
+    refresh();
 }

@@ -32,7 +32,9 @@ SOURCES += \
     viewqueuecontrol.cpp \
     viewqueue.cpp \
     completeorder.cpp \
-    vieworderdetails.cpp
+    vieworderdetails.cpp \
+    cancelordercontrol.cpp \
+    orderdao.cpp
 
 HEADERS += \
     database.h \
@@ -62,7 +64,9 @@ HEADERS += \
     viewqueuecontrol.h \
     viewqueue.h \
     completeorder.h \
-    vieworderdetails.h
+    vieworderdetails.h \
+    cancelordercontrol.h \
+    orderdao.h
 
 FORMS += \
     PlaceOrder.ui \
