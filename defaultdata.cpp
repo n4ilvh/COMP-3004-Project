@@ -2,51 +2,48 @@
 #include "systemdata.h"
 #include "customer.h"
 #include "staff.h"
+#include "database.h"
 
 #include <vector>
+#include <QHash>
+#include <QSqlError>
+#include <QSqlQuery>
+#include <QVariant>
+#include <algorithm>
 
 namespace {
 
 // ---------- Menu ----------
 void loadMenu(Menu &menu)
 {
-    auto add = [&menu](const QString &name, const QString &cat, double price,
-                       std::initializer_list<IngredientRequirement> ings) {
-        MenuItem item(name, cat, price);
-        for (const IngredientRequirement &i : ings)
-            item.addIngredient(i.ingredient, i.quantity);
-        menu.addItem(item);
-    };
+    QHash<int, MenuItem> byId;
 
-    // Sandwiches
-    add("Dragon Club", Menu::SANDWICH, 9.50,
-        {{Ingredient::Bread, 3}, {Ingredient::Turkey, 80}, {Ingredient::Bacon, 2},
-         {Ingredient::Lettuce, 20}, {Ingredient::Tomato, 2}});
-    add("Hobbit Melt", Menu::SANDWICH, 8.75,
-        {{Ingredient::Bread, 2}, {Ingredient::CheddarCheese, 60}, {Ingredient::Ham, 50},
-         {Ingredient::Butter, 10}});
-    add("Sorcerer's Veggie Wrap", Menu::SANDWICH, 8.25,
-        {{Ingredient::Tortilla, 1}, {Ingredient::Hummus, 40}, {Ingredient::Lettuce, 20},
-         {Ingredient::Cucumber, 30}, {Ingredient::Tomato, 2}});
+    QSqlQuery items(Database::connection());
+    items.exec("SELECT item_id, name, category, price_cents FROM menu_item ORDER BY item_id");
+    while (items.next())
+        byId.insert(items.value(0).toInt(),
+                    MenuItem(items.value(1).toString(),
+                             items.value(2).toString(),
+                             items.value(3).toInt() / 100.0));
 
-    // Hot beverages
-    add("Dragon Fire Espresso", Menu::HOT_BEVERAGE, 3.25,
-        {{Ingredient::CoffeeBeans, 18}, {Ingredient::Water, 60}});
-    add("Mount Doom Mocha", Menu::HOT_BEVERAGE, 4.75,
-        {{Ingredient::CoffeeBeans, 18}, {Ingredient::Milk, 200}, {Ingredient::ChocolateSyrup, 30}});
-    add("Harold's Hot Chocolate", Menu::HOT_BEVERAGE, 4.25,
-        {{Ingredient::Milk, 250}, {Ingredient::ChocolateSyrup, 40}});
-    add("Timmy's Chai Latte", Menu::HOT_BEVERAGE, 4.50,
-        {{Ingredient::ChaiConcentrate, 80}, {Ingredient::Milk, 200}});
+    QSqlQuery ings(Database::connection());
+    ings.exec("SELECT item_id, ingredient_id, quantity "
+              "FROM menu_item_ingredient ORDER BY item_id, ingredient_id");
 
-    // Cold beverages
-    add("Iced Dorc Tea", Menu::COLD_BEVERAGE, 3.75,
-        {{Ingredient::TeaBags, 2}, {Ingredient::Ice, 150}, {Ingredient::Water, 250}});
-    add("Frosty Dragon Cold Brew", Menu::COLD_BEVERAGE, 4.50,
-        {{Ingredient::ColdBrewConcentrate, 120}, {Ingredient::Ice, 150}, {Ingredient::Water, 100}});
-    add("Lemon Elixir", Menu::COLD_BEVERAGE, 3.95,
-        {{Ingredient::LemonJuice, 60}, {Ingredient::Sugar, 15}, {Ingredient::Ice, 150},
-         {Ingredient::Water, 250}});
+    while (ings.next()) {
+        auto it = byId.find(ings.value(0).toInt());
+        if (it == byId.end())
+            continue;
+        const int id = ings.value(1).toInt();
+        if (id <1 || id > 21)
+            continue;
+        it->addIngredient(static_cast<Ingredient>(id - 1), ings.value(2).toInt());
+    }
+
+    QList<int> ids = byId.keys();
+    std::sort(ids.begin(), ids.end());
+    for (int id : ids)
+        menu.addItem(*byId.constFind(id));
 }
 
 // ---------- Customers + order history ----------
