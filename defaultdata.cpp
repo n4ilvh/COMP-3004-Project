@@ -3,6 +3,8 @@
 #include "customer.h"
 #include "staff.h"
 #include "database.h"
+#include "userdao.h"
+#include <stdexcept>
 
 #include <vector>
 #include <QHash>
@@ -46,121 +48,48 @@ void loadMenu(Menu &menu)
         menu.addItem(*byId.constFind(id));
 }
 
-// ---------- Customers + order history ----------
-struct Line { const char *name; int qty; };
-struct OrderSpec {
-    std::vector<Line> lines;
-    int points;
-    double credit;
-    OrderStatus status;
-    OrderType type;
-};
-struct CustomerSpec {
-    const char *name, *username, *loyaltyNumber, *email, *address;
-    int openingPoints;
-    double openingCredit;
-    std::vector<OrderSpec> orders;   // oldest first
-};
-
-const OrderStatus PU = OrderStatus::PickedUp;
-const OrderStatus CX = OrderStatus::Cancelled;
-const OrderType ON = OrderType::Online;
-const OrderType IP = OrderType::InPerson;
-
-std::vector<CustomerSpec> customerSpecs()
+// Restore existing orders without applying their balance effects again.
+void loadOrders(SystemData &data)
 {
-    return {
-        {"Alice Archer", "aarcher", "LP-100001", "alice.archer@hintonville.ca",
-         "12 Elm Lane, Hintonville", 10, 5.00, {
-            {{{"Dragon Club",1},{"Dragon Fire Espresso",1}}, 0, 0.0, PU, IP},
-            {{{"Hobbit Melt",2},{"Iced Dorc Tea",1}},        5, 0.0, PU, ON},
-            {{{"Mount Doom Mocha",2}},                       0, 3.0, PU, ON},
-            {{{"Sorcerer's Veggie Wrap",1},{"Lemon Elixir",1}}, 4, 2.0, CX, ON},  // cancelled: points + credit
-            {{{"Timmy's Chai Latte",1}},                     0, 0.0, PU, ON}}},
-
-        {"Bruno Brightblade", "bbrightblade", "LP-100002", "bruno.b@hintonville.ca",
-         "48 Orchard Road, Hintonville", 15, 8.00, {
-            {{{"Mount Doom Mocha",2}},                       0, 0.0, PU, IP},
-            {{{"Dragon Club",2}},                            8, 0.0, PU, ON},
-            {{{"Frosty Dragon Cold Brew",1},{"Lemon Elixir",1}}, 0, 4.0, PU, ON},
-            {{{"Hobbit Melt",1}},                            0, 0.0, CX, ON},
-            {{{"Timmy's Chai Latte",2},{"Sorcerer's Veggie Wrap",1}}, 0, 0.0, PU, IP}}},
-
-        {"Cora Wells", "cwells", "LP-100003", "cora.wells@hintonville.ca",
-         "7 Mill Street, Hintonville", 12, 6.00, {
-            {{{"Sorcerer's Veggie Wrap",1},{"Dragon Fire Espresso",1}}, 0, 0.0, PU, ON},
-            {{{"Iced Dorc Tea",3}},                          5, 0.0, CX, ON},     // cancelled: points
-            {{{"Dragon Club",1},{"Harold's Hot Chocolate",1}}, 0, 2.5, PU, ON},
-            {{{"Mount Doom Mocha",1},{"Lemon Elixir",1}},    3, 0.0, PU, ON},
-            {{{"Hobbit Melt",2}},                            0, 0.0, PU, IP}}},
-
-        {"Dmitri Stone", "dstone", "LP-100004", "d.stone@hintonville.ca",
-         "301 Quarry Way, Hintonville", 8, 10.00, {
-            {{{"Hobbit Melt",1},{"Frosty Dragon Cold Brew",1}}, 0, 0.0, PU, IP},
-            {{{"Timmy's Chai Latte",1},{"Dragon Fire Espresso",1}}, 0, 3.0, PU, ON},
-            {{{"Dragon Club",1},{"Sorcerer's Veggie Wrap",1}}, 6, 4.0, CX, ON},  // cancelled: points + credit
-            {{{"Lemon Elixir",2}},                           0, 0.0, PU, ON},
-            {{{"Harold's Hot Chocolate",1},{"Iced Dorc Tea",1}}, 2, 0.0, PU, ON}}},
-
-        {"Elena Frost", "efrost", "LP-100005", "elena.frost@hintonville.ca",
-         "90 Glacier Court, Hintonville", 5, 12.00, {
-            {{{"Dragon Club",2},{"Mount Doom Mocha",1}},     0, 0.0, PU, ON},
-            {{{"Sorcerer's Veggie Wrap",1}},                 0, 5.0, PU, ON},
-            {{{"Dragon Fire Espresso",2}},                   0, 0.0, PU, IP},
-            {{{"Frosty Dragon Cold Brew",2}},                0, 2.5, CX, ON},
-            {{{"Hobbit Melt",1},{"Lemon Elixir",1}},         4, 0.0, PU, ON}}},
-    };
-}
-
-void loadCustomers(SystemData &data)
-{
-    const QDateTime base(QDate(2026, 9, 1), QTime(9, 0));
-    int customerIndex = 0;
-
-    for (const CustomerSpec &cs : customerSpecs()) {
-        auto customer = std::make_unique<Customer>(cs.name, cs.username, cs.loyaltyNumber,
-                                                   cs.email, cs.address,
-                                                   cs.openingPoints, cs.openingCredit);
-        int orderIndex = 0;
-        for (const OrderSpec &os : cs.orders) {
-            QDateTime when = base.addDays(orderIndex * 4 + customerIndex).addSecs(orderIndex * 1800);
-            Order order(data.nextOrderNumber(), cs.username, cs.name, os.type, when);
-            for (const Line &l : os.lines) {
-                const MenuItem *mi = data.menu().find(l.name);
-                if (mi)
-                    order.addLine(mi->name(), l.qty, mi->price());
-            }
-            order.applyPayment(os.points, os.credit);
-            order.setStatus(os.status);
-            if (os.status == OrderStatus::Cancelled)
-                order.setLoyaltyPointsEarned(0);       // earned points are removed on cancel
-
-            // Updates the balances so they are consistent with the order history.
-            customer->recordHistoricalOrder(order);
-            ++orderIndex;
-        }
-        data.addUser(std::move(customer));
-        ++customerIndex;
+    QSqlQuery q(Database::connection());
+    if (!q.exec("SELECT o.order_number, u.username, u.name, o.source, o.placed_at, "
+                "o.status, o.points_used, o.credit_used_cents, o.points_earned, o.picked_up_at "
+                "FROM orders o JOIN user u ON u.user_id=o.customer_id "
+                "ORDER BY CASE WHEN o.status IN ('Picked Up','Cancelled') THEN 0 ELSE 1 END, o.placed_at, o.order_number"))
+        throw std::runtime_error(q.lastError().text().toStdString());
+    int nextNumber = 1001;
+    while (q.next()) {
+        auto *customer = dynamic_cast<Customer *>(data.findUser(q.value(1).toString()));
+        if (!customer) throw std::runtime_error("Order customer missing");
+        Order order(q.value(0).toInt(), q.value(1).toString(), q.value(2).toString(),
+                    q.value(3).toString() == "Online" ? OrderType::Online : OrderType::InPerson,
+                    QDateTime::fromString(q.value(4).toString(), "yyyy-MM-dd:HH:mm"));
+        QSqlQuery lines(Database::connection());
+        lines.prepare("SELECT item_name, quantity, unit_price_cents FROM order_line "
+                      "WHERE order_number=:number ORDER BY line_no");
+        lines.bindValue(":number", order.orderNumber());
+        if (!lines.exec()) throw std::runtime_error(lines.lastError().text().toStdString());
+        while (lines.next())
+            order.addLine(lines.value(0).toString(), lines.value(1).toInt(), lines.value(2).toInt()/100.0);
+        order.applyPayment(q.value(6).toInt(), q.value(7).toInt()/100.0);
+        order.setLoyaltyPointsEarned(q.value(8).toInt());
+        const QString status = q.value(5).toString();
+        if (status == "Completed") order.setStatus(OrderStatus::Completed);
+        else if (status == "Picked Up") order.setStatus(OrderStatus::PickedUp);
+        else if (status == "Cancelled") order.setStatus(OrderStatus::Cancelled);
+        order.setPickedUpAt(QDateTime::fromString(q.value(9).toString(), "yyyy-MM-dd:HH:mm"));
+        customer->setCurrentOrder(order);
+        if (status == "Picked Up" || status == "Cancelled") customer->closeCurrentOrder();
+        else if (status == "In Progress") data.orderQueue().enqueue(order);
+        nextNumber = std::max(nextNumber, order.orderNumber()+1);
     }
+    data.setNextOrderNumber(nextNumber);
 }
-
-// ---------- Staff ----------
-void loadStaff(SystemData &data)
-{
-    data.addUser(std::make_unique<Kitchen>("Timmy Tortoise", "ttortoise", "K-001"));
-    data.addUser(std::make_unique<Kitchen>("Kira Kettle", "kkettle", "K-002"));
-    data.addUser(std::make_unique<Cashier>("Harold Hare", "hhare", "C-001"));
-    data.addUser(std::make_unique<Cashier>("Rosa Rapid", "rrapid", "C-002"));
-    data.addUser(std::make_unique<Manager>("Magnus Moss", "mmoss", "M-001"));
-    data.addUser(std::make_unique<Admin>("Sage Sysop", "ssysop", "A-001"));
-}
-
 } // namespace
 
 void DefaultData::load(SystemData &data)
 {
     loadMenu(data.menu());
-    loadCustomers(data);
-    loadStaff(data);
-    // The kitchen order queue is intentionally left empty.
+    if (!UserDao::loadUsers(data)) throw std::runtime_error(UserDao::lastError().toStdString());
+    loadOrders(data);
 }

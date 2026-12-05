@@ -16,6 +16,7 @@
 #include "vieworderdetails.h"
 #include "managemenu.h"
 #include "managercontrol.h"
+#include "viewreadypickup.h"
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent), m_idControl(m_data)
@@ -35,7 +36,7 @@ void MainWindow::onLoginRequested(const QString &nameOrUsername)
 {
     User *user = m_idControl.identify(nameOrUsername);
     if (!user) {
-        m_login->showError("User not found. Please check your name or username.");
+        m_login->showError("User not found. Please check your username or ID number.");
         return;
     }
 
@@ -44,8 +45,7 @@ void MainWindow::onLoginRequested(const QString &nameOrUsername)
     connect(m_roleView, &RoleHomeWidget::exitRequested, this, &MainWindow::onExitRequested);
 
     // ---- Teammates: add role-specific features here -------------------------
-    // Only Customer and Kitchen Staff get features. Cashier, Manager and
-    // Administrator show just their user type and name.
+    // Each role receives its own feature pages.
     if (auto *customer = dynamic_cast<Customer *>(user)) {
         Q_UNUSED(customer)
         m_ordering = std::make_unique<PlaceOrderControl>(m_data, *customer);
@@ -78,6 +78,9 @@ void MainWindow::onLoginRequested(const QString &nameOrUsername)
         connect(queueView, &ViewQueue::completeOrderRequested, this, &MainWindow::completeQueuedOrder);
     }
     // --------------------------------------------------------------------------
+    else if (dynamic_cast<Cashier *>(user)) {
+        addFeaturePage("View Orders Ready for Pickup", new ViewReadyPickup());
+    }
     else if (auto *manager = dynamic_cast<Manager *>(user)){
         Q_UNUSED(manager)
         m_manager = std::make_unique<ManagerControl>(m_data);
@@ -173,6 +176,7 @@ void MainWindow::onExitRequested()
     }
     m_currentUser = nullptr;
     m_ordering.reset();
+    m_manager.reset();
     m_login->reset();
 }
 

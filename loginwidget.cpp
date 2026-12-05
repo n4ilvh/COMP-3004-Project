@@ -14,9 +14,9 @@ LoginWidget::LoginWidget(QWidget *parent) : QWidget(parent)
     subtitle->setAlignment(Qt::AlignCenter);
 
     m_input = new QLineEdit(this);
-    m_input->setPlaceholderText("Enter your name or username");
+    m_input->setPlaceholderText("Enter your username or ID number");
     m_input->setMinimumWidth(280);
-    m_input->setAccessibleName("Name or username");
+    m_input->setAccessibleName("Username or ID number");
 
     m_loginButton = new QPushButton("Log In", this);
     m_loginButton->setDefault(true);

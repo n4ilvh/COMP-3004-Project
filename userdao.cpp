@@ -17,17 +17,10 @@ bool loadUsers(SystemData &data){
     query.prepare(
                 "SELECT u.user_id, u.username, u.name, u.type, "
                         "       c.loyalty_number, c.email, c.home_address, "
-                        "       c.loyalty_points       - COALESCE(d.dp,0) AS opening_points, "
-                        "       c.account_credit_cents - COALESCE(d.dc,0) AS opening_credit, "
-                        "       s.staff_id "
+                        "       c.loyalty_points, c.account_credit_cents, s.staff_id "
                         "FROM user u "
                         "LEFT JOIN customer c ON c.user_id = u.user_id "
-                        "LEFT JOIN staff    s ON s.user_id = u.user_id "
-                        "LEFT JOIN (SELECT customer_id, "
-                        "                  SUM(CASE WHEN status='Picked Up' THEN points_earned - points_used ELSE 0 END) AS dp, "
-                        "                  SUM(CASE WHEN status='Picked Up' THEN -credit_used_cents "
-                        "                           WHEN status='Cancelled' THEN amount_charged_cents ELSE 0 END) AS dc "
-                        "           FROM orders GROUP BY customer_id) d ON d.customer_id = u.user_id "
+                        "LEFT JOIN staff s ON s.user_id = u.user_id "
                         "ORDER BY u.user_id;");
 
     if (!query.exec()){

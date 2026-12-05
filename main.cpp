@@ -2,6 +2,7 @@
 #include "database.h"
 #include <QApplication>
 #include <QMessageBox>
+#include <exception>
 
 int main(int argc, char *argv[])
 {
@@ -14,7 +15,12 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    MainWindow w;
-    w.show();
-    return a.exec();
+    try {
+        MainWindow w;
+        w.show();
+        return a.exec();
+    } catch (const std::exception &e) {
+        QMessageBox::critical(nullptr, "DragonEndPOS", QString::fromUtf8(e.what()));
+        return 1;
+    }
 }

@@ -5,6 +5,8 @@ TARGET = COMP3000Project
 TEMPLATE = app
 
 SOURCES += \
+    readypickupcontrol.cpp \
+    viewreadypickup.cpp \
     database.cpp \
     ingredient.cpp \
     main.cpp \
@@ -39,6 +41,8 @@ SOURCES += \
     orderdao.cpp
 
 HEADERS += \
+    readypickupcontrol.h \
+    viewreadypickup.h \
     database.h \
     ingredient.h \
     mainwindow.h \
