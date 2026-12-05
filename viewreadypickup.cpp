@@ -5,6 +5,8 @@
 #include <QVBoxLayout>
 #include <QPushButton>
 #include <QStringList>
+#include <QMessageBox>
+#include <QItemSelectionModel>
 
 ViewReadyPickup::ViewReadyPickup(QWidget *parent)
     : FeaturePage("Orders Ready for Pickup", parent)
@@ -21,6 +23,26 @@ ViewReadyPickup::ViewReadyPickup(QWidget *parent)
     contentLayout()->addWidget(m_message);
     contentLayout()->addWidget(m_table);
     contentLayout()->addWidget(refreshButton);
+
+    auto *pickupButton = new QPushButton("Mark Order as Picked Up", this);
+    pickupButton->setEnabled(false);
+    connect(m_table, &QTableWidget::itemSelectionChanged, this, [this, pickupButton] {
+        pickupButton->setEnabled(m_table->selectionModel()->selectedRows(0).size() == 1);
+    });
+    connect(pickupButton, &QPushButton::clicked, this, [this] {
+        const auto rows = m_table->selectionModel()->selectedRows(0);
+        if (rows.size() != 1)
+            return;
+        bool ok = false;
+        const int number = rows.first().data().toString().toInt(&ok);
+        if (!ok)
+            return;
+        if (QMessageBox::question(this, "Confirm Pickup",
+                QString("Mark order #%1 as picked up?").arg(number),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes)
+            emit pickupRequested(number);
+    });
+    contentLayout()->addWidget(pickupButton);
 }
 
 void ViewReadyPickup::refresh()

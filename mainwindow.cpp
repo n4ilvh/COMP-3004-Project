@@ -17,6 +17,8 @@
 #include "managemenu.h"
 #include "managercontrol.h"
 #include "viewreadypickup.h"
+#include "pickupordercontrol.h"
+#include <QMessageBox>
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent), m_idControl(m_data)
@@ -44,8 +46,7 @@ void MainWindow::onLoginRequested(const QString &nameOrUsername)
     m_roleView = new RoleHomeWidget(user, this);
     connect(m_roleView, &RoleHomeWidget::exitRequested, this, &MainWindow::onExitRequested);
 
-    // ---- Teammates: add role-specific features here -------------------------
-    // Each role receives its own feature pages.
+
     if (auto *customer = dynamic_cast<Customer *>(user)) {
         Q_UNUSED(customer)
         m_ordering = std::make_unique<PlaceOrderControl>(m_data, *customer);
@@ -62,7 +63,6 @@ void MainWindow::onLoginRequested(const QString &nameOrUsername)
         connect(orderMenu, &viewMenu::checkoutRequested, this, [this] {m_stack->setCurrentWidget(m_checkout); });
         connect(m_checkout, &FeaturePage::backRequested, this, [this, orderMenu] {m_stack->setCurrentWidget(orderMenu); });
 
-        // Feature 4: View Customer Online Dashboard (feature 8, Cancel Order, is on the dashboard)
         addFeaturePage("View Dashboard", new ViewDashboard(m_data, *customer));
 
     // e.g. m_roleView->featureLayout()->addWidget(new CustomerPanel(customer, &m_data));
@@ -79,7 +79,22 @@ void MainWindow::onLoginRequested(const QString &nameOrUsername)
     }
     // --------------------------------------------------------------------------
     else if (dynamic_cast<Cashier *>(user)) {
-        addFeaturePage("View Orders Ready for Pickup", new ViewReadyPickup());
+        auto *pickupView = new ViewReadyPickup();
+        addFeaturePage("View Orders Ready for Pickup", pickupView);
+        connect(pickupView, &ViewReadyPickup::pickupRequested, this,
+                [this, pickupView](int orderNumber) {
+            if (!dynamic_cast<Cashier *>(m_currentUser))
+                return;
+            PickupOrderControl control;
+            if (!control.markOrderPickedUp(m_data, orderNumber)) {
+                QMessageBox::warning(pickupView, "Pickup Failed", control.lastError());
+                pickupView->refresh();
+                return;
+            }
+            pickupView->refresh();
+            QMessageBox::information(pickupView, "Pickup Complete",
+                QString("Order #%1 has been picked up.").arg(orderNumber));
+        });
     }
     else if (auto *manager = dynamic_cast<Manager *>(user)){
         Q_UNUSED(manager)
