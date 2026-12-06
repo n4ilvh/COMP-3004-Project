@@ -18,7 +18,7 @@ All required libraries are provided in the course VM. No additional installation
 
 ## 2. Installation, Build and Launch
 
-1. Extract `team_#_D2.zip`.
+1. Extract `team_1_D2.zip`.
 2. Open Qt Creator on the course VM.
 3. Select File → Open File or Project.
 4. Open `COMP3000Project.pro` from the extracted project folder.
@@ -126,7 +126,7 @@ Order status changes and relevant account balance updates are stored in SQLite.
 - `orderdao.cpp/.h` – Order data access
 - Remaining `.cpp`, `.h` and `.ui` files – Domain classes, feature controllers and graphical interfaces
 - `README.md` – Installation and usage instructions
-- `team_#_D2.pdf` – System decomposition diagrams and written explanation
+- `team_1_D2.pdf` – System decomposition diagrams and written explanation
 
 ## 8. Unimplemented or Partially Implemented Requirements
 
