@@ -2,6 +2,10 @@
 #include "customer.h"
 #include "order.h"
 #include <QRegularExpression>
+#include "database.h"
+#include <QSqlQuery>
+#include <QSqlError>
+#include <QVariant>
 
 DashboardControl::DashboardControl(Customer &customer) : m_customer(customer)
 {
@@ -58,6 +62,20 @@ bool DashboardControl::updateContactInfo(const QString &email, const QString &ho
         return false;
     }
 
+    QSqlQuery query(Database::connection());
+    query.prepare("UPDATE customer SET email = :email, home_address = :address "
+                  "WHERE user_id = (SELECT user_id FROM user WHERE username = :username)");
+    query.bindValue(":email", newEmail);
+    query.bindValue(":address", newAddress);
+    query.bindValue(":username", m_customer.username());
+    if (!query.exec()) {
+        errorMessage = "Could not save contact information: " + query.lastError().text();
+        return false;
+    }
+    if (query.numRowsAffected() != 1) {
+        errorMessage = "Customer not found in the database.";
+        return false;
+    }
     m_customer.setEmail(newEmail);
     m_customer.setHomeAddress(newAddress);
     return true;

@@ -38,9 +38,12 @@ bool saveCancellation(const Order &order, const QDateTime &when, const QString &
     if (!update.exec())
         return fail(db, update);
 
-    if (update.numRowsAffected() == 0) {
-        qWarning() << "Order" << order.orderNumber() << "is not in the database, only the balances were saved";
-    } else if (order.amountCharged() > 0.0) {
+    if (update.numRowsAffected() != 1) {
+        g_lastError = "Order not found or cannot be cancelled.";
+        db.rollback();
+        return false;
+    }
+    if (order.amountCharged() > 0.0) {
         QSqlQuery refund(db);
         refund.prepare("INSERT INTO payment_transaction (order_number, type, amount_cents, method, occured_at) "
                        "VALUES (:number, 'Refund', :amount, "
@@ -167,7 +170,7 @@ bool saveCompletion(const Order &order, const QString &username)
     }
 
     QSqlQuery update(db);
-    update.prepare("UPDATE orders SET status = 'Completed', points_earned = :earned"
+    update.prepare("UPDATE orders SET status = 'Completed', points_earned = :earned "
                    "WHERE order_number = :number AND status = 'In Progress'");
 
     update.bindValue(":earned", order.loyaltyPointsEarned());

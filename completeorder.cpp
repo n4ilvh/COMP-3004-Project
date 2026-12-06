@@ -22,7 +22,6 @@ completeorder::completeorder(const Order &order,int availablePoints, double avai
     setMinimumSize(520, 520);
     setupUi();
     fillTable();
-    m_order.applyPayment(0,0);
     updatePreview();
 }
 
@@ -41,17 +40,21 @@ void completeorder::setupUi()
 
     //inputs for payments
     m_pointsSpin = new QSpinBox;
-    m_pointsSpin->setRange(0, m_availablePoints);
+    m_pointsSpin->setRange(0, m_order.loyaltyPointsUsed());
+    m_pointsSpin->setValue(m_order.loyaltyPointsUsed());
+    m_pointsSpin->setReadOnly(true);
     m_pointsSpin->setSuffix(tr(" pts"));
 
     m_creditSpin = new QDoubleSpinBox;
-    m_creditSpin->setRange(0.0, m_availableCredit);
+    m_creditSpin->setRange(0.0, m_order.accountCreditUsed());
     m_creditSpin->setDecimals(2);
+    m_creditSpin->setValue(m_order.accountCreditUsed());
+    m_creditSpin->setReadOnly(true);
     m_creditSpin->setPrefix("$");
 
     auto *payForm = new QFormLayout;
-    payForm->addRow(tr("Loyalty points to use (have %1):").arg(m_availablePoints), m_pointsSpin);
-    payForm->addRow(tr("Account credit to use (have %1):").arg(money(m_availableCredit)), m_creditSpin);
+    payForm->addRow(tr("Loyalty points used:"), m_pointsSpin);
+    payForm->addRow(tr("Account credit used:"), m_creditSpin);
 
     m_subtotalLbl = new QLabel;
     m_taxLbl = new QLabel;
@@ -115,21 +118,6 @@ void completeorder::fillTable()
 void completeorder::updatePreview()
 {
 
-    const double finalPrice = m_order.finalPrice();
-
-    QSignalBlocker b1(m_pointsSpin);
-    QSignalBlocker b2(m_creditSpin);
-
-    int maxPoints = qMin(m_availablePoints, static_cast<int>(finalPrice - m_creditSpin->value() +1e-9));
-
-    m_pointsSpin->setMaximum(qMax(0, maxPoints));
-
-    double maxCredit = qMin(m_availableCredit, Order::roundCents(finalPrice - m_pointsSpin->value()));
-
-    m_creditSpin->setMaximum(qMax(0.0, maxCredit));
-
-    m_order.applyPayment(m_pointsSpin->value(), m_creditSpin->value());
-
     m_subtotalLbl->setText(money(m_order.subtotal()));
     m_taxLbl->setText(money(m_order.tax()));
     m_finalLbl->setText(money(m_order.finalPrice()));
@@ -146,7 +134,6 @@ void completeorder::onConfirm()
         QMessageBox::warning(this, tr("Empty order"), tr("This Order has no Items"));
         return;
     }
-    m_order.applyPayment(m_pointsSpin->value(), m_creditSpin->value());
     m_order.setStatus(OrderStatus::Completed);
     emit orderCompleted(m_order);
     accept();

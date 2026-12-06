@@ -1,6 +1,7 @@
 #include "managemenu.h"
 #include "database.h"
 #include "managercontrol.h"
+#include "menuitem.h"
 
 #include <QInputDialog>
 #include <QPushButton>
@@ -42,7 +43,7 @@ void ManageMenu::refresh()
 
     //Connecting to the database and grabbing the relevant information
     QSqlQuery query(Database::connection());
-    if(!query.exec("SELECT m.item_id, m.name, m.category, m.price_cents, i.display_name, i.unit, mi.quantity "
+    if(!query.exec("SELECT m.item_id, m.name, m.category, m.price_cents, i.ingredient_id, i.unit, mi.quantity "
                    "From menu_item m "
                    "LEFT JOIN menu_item_ingredient mi ON mi.item_id = m.item_id "
                    "LEFT JOIN ingredient i ON i.ingredient_id = mi.ingredient_id "
@@ -52,40 +53,48 @@ void ManageMenu::refresh()
         return;
     }
 
+    // Map database records to domain objects before constructing the view.
+    QHash<int, MenuItem> items;
+    QList<int> ids;
+    while (query.next()) {
+        const int id = query.value(0).toInt();
+        if (!items.contains(id)) {
+            items.insert(id, MenuItem(query.value(1).toString(),
+                                      query.value(2).toString(),
+                                      query.value(3).toInt() / 100.0));
+            ids.append(id);
+        }
+        if (!query.value(4).isNull()) {
+            const int ingredientId = query.value(4).toInt();
+            if (ingredientId < 1 || ingredientId > 21) {
+                QMessageBox::warning(this, "Manage Menu", "Unknown ingredient ID.");
+                return;
+            }
+            items.find(id)->addIngredient(static_cast<Ingredient>(ingredientId - 1),
+                                          query.value(6).toDouble());
+        }
+    }
     QHash<QString, QTreeWidgetItem *> categories;
-    QHash<int, QTreeWidgetItem *> items;
-
-    while (query.next()){
-        const int itemId = query.value(0).toInt();
-        const QString category = query.value(2).toString();
-
-        //Displaying the categories of the items
-        QTreeWidgetItem *&categoryRow = categories[category];
-        if (!categoryRow){
-            categoryRow = new QTreeWidgetItem(m_tree, QStringList{category});
-            categoryRow -> setFirstColumnSpanned(true);
+    for (int id : ids) {
+        const MenuItem &item = *items.constFind(id);
+        QTreeWidgetItem *&categoryRow = categories[item.category()];
+        if (!categoryRow) {
+            categoryRow = new QTreeWidgetItem(m_tree, QStringList{item.category()});
+            categoryRow->setFirstColumnSpanned(true);
             QFont bold = categoryRow->font(0);
             bold.setBold(true);
-            categoryRow->setFont(0,bold);
+            categoryRow->setFont(0, bold);
             categoryRow->setExpanded(true);
         }
-
-        //Displaying the items
-        QTreeWidgetItem *&itemRow = items[itemId];
-        if (!itemRow) {
-            itemRow = new QTreeWidgetItem(categoryRow);
-            itemRow->setText(0, query.value(1).toString());
-            itemRow->setText(1, QString("$%1").arg(query.value(3).toInt() / 100.0, 0, 'f', 2));
-            itemRow->setData(0, Qt::UserRole, itemId);
-        }
-
-        //Displaying the ingredients
-        if (!query.value(4).isNull()){
+        auto *itemRow = new QTreeWidgetItem(categoryRow);
+        itemRow->setText(0, item.name());
+        itemRow->setText(1, QString("$%1").arg(item.price(), 0, 'f', 2));
+        itemRow->setData(0, Qt::UserRole, id);
+        for (const IngredientRequirement &ingredient : item.ingredients()) {
             auto *ingredientRow = new QTreeWidgetItem(itemRow);
-            ingredientRow -> setText(0, query.value(4).toString());
-            ingredientRow->setText(2, QString("%1 %2")
-                                   .arg(query.value(6).toInt())
-                                   .arg(query.value(5).toString()));
+            ingredientRow->setText(0, ingredientName(ingredient.ingredient));
+            ingredientRow->setText(2, QString("%1 %2").arg(ingredient.quantity)
+                                   .arg(ingredientUnit(ingredient.ingredient)));
         }
     }
 }

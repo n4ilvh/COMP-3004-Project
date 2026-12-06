@@ -8,6 +8,8 @@
 #include <QSqlQuery>
 #include <QVariant>
 #include <QtMath>
+#include <cmath>
+#include <limits>
 
 ManagerControl::ManagerControl(SystemData &data) : m_data(data)
 {
@@ -15,9 +17,11 @@ ManagerControl::ManagerControl(SystemData &data) : m_data(data)
 }
 
 bool ManagerControl::changePrice(int itemId, const QString &itemName, double newPrice, QString *error){
-    if (newPrice <= 0.0){
+    if (!std::isfinite(newPrice) || newPrice <= 0.0 ||
+        newPrice > std::numeric_limits<int>::max() / 100.0 ||
+        std::abs(newPrice * 100.0 - std::round(newPrice * 100.0)) > 1e-7) {
         if (error)
-            *error = "Cannot make price $0.00, change discarded.";
+            *error = "Price must be positive and have at most two decimal places.";
         return false;
     }
 
