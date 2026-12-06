@@ -158,5 +158,53 @@ bool saveNewOrder(const Order &order, const QString &username)
     return true;
 }
 
+bool saveCompletion(const Order &order, const QString &username)
+{
+    QSqlDatabase db = Database::connection();
+    if(!db.transaction()){
+        g_lastError = db.lastError().text();
+        return false;
+    }
+
+    QSqlQuery update(db);
+    update.prepare("UPDATE orders SET status = 'Completed', points_earned = :earned"
+                   "WHERE order_number = :number AND status = 'In Progress'");
+
+    update.bindValue(":earned", order.loyaltyPointsEarned());
+    update.bindValue(":number", order.orderNumber());
+
+    if (!update.exec()){
+        return fail(db, update);
+    }
+
+    if(update.numRowsAffected() != 1){
+        g_lastError =  "Order " + QString::number(order.orderNumber())
+                + " was not found in the database or is no longer In Progress.";
+        db.rollback();
+        return false;
+    }
+
+    QSqlQuery balances(db);
+    balances.prepare("UPDATE customer SET loyalty_points = loyalty_points + :earned "
+                         "WHERE user_id = (SELECT user_id FROM user WHERE username = :username)");
+    balances.bindValue(":earned", order.loyaltyPointsEarned());
+    balances.bindValue(":username", username);
+    if (!balances.exec())
+        return fail(db, balances);
+    if (balances.numRowsAffected() != 1) {
+        g_lastError = "Customer " + username + " was not found in the database.";
+        db.rollback();
+        return false;
+    }
+
+    if (!db.commit()) {
+        g_lastError = db.lastError().text();
+        db.rollback();
+        return false;
+    }
+    return true;
+
+}
+
 QString lastError() { return g_lastError; }
 }

@@ -10,6 +10,7 @@
 #include "viewqueue.h"
 #include <QVBoxLayout>
 #include <QPushButton>
+#include "orderdao.h"
 #include "placeordercontrol.h"
 #include "placeorder.h"
 #include "completeorder.h"
@@ -151,6 +152,10 @@ void MainWindow::completeQueuedOrder(int orderNumber)
     completeorder dialog(*queued, queued->loyaltyPointsUsed(), queued->accountCreditUsed(), this);
     connect(&dialog, &completeorder::orderCompleted, this, [this](const Order &done) {
 
+        if (!OrderDao::saveCompletion(done, done.customerUsername())) {
+            QMessageBox::warning(this, "Complete Order Failed", OrderDao::lastError());
+            return;
+        }
         if(Customer *customer= findCustomer(done.customerUsername())){
             if(Order *current = customer->currentOrder(); current && current->orderNumber() == done.orderNumber()){
                 *current = done;

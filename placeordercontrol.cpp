@@ -2,6 +2,7 @@
 #include "systemdata.h"
 #include "customer.h"
 #include "menuitem.h"
+#include "orderdao.h"
 #include <QDateTime>
 #include <algorithm>
 
@@ -72,6 +73,11 @@ bool PlaceOrderControl::place(int points, double credit, QString *error){
 
     order.applyPayment(points, credit);
     order.setStatus(OrderStatus::InProgress);
+
+    if (!OrderDao::saveNewOrder(order, m_customer->username())){
+        if(error) *error = OrderDao::lastError();
+        return false;
+    }
 
     m_customer->setCurrentOrder(order);
     m_data.orderQueue().enqueue(order);

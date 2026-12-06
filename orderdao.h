@@ -12,6 +12,7 @@ bool saveCancellation(const Order &order, const QDateTime &cancelledAt, const QS
                       int loyaltyPoints, double accountCredit);
 //Saves new orders as they are placed
 bool saveNewOrder(const Order &order, const QString &username);
+bool saveCompletion(const Order &order, const QString &username);
 QString lastError();
 }
 
